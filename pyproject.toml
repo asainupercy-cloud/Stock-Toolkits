@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "stock-toolkits"
 version = "0.1.0"
 description = "台股資料抓取與讀取工具（只用標準函式庫）"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 
 [tool.setuptools]
 packages = ["tw_data"]
