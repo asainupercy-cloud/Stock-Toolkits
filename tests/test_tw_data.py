@@ -1,6 +1,8 @@
 """不連網的測試：用 tests/fixtures 的假資料檢查解析、合併、檢查和讀取。"""
 
+import contextlib
 import csv
+import io
 import datetime as dt
 import json
 import tempfile
@@ -125,13 +127,17 @@ class ValidateAndReaderTest(unittest.TestCase):
         merge_rows("institutional", self.data / "institutional" / "2330.csv",
                    S.parse_finmind_institutional(fx("finmind_institutional.json")))
 
+    def run_validate(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return validate.main([str(self.data)])
+
     def test_validate_ok(self):
-        self.assertEqual(validate.main([str(self.data)]), 0)
+        self.assertEqual(self.run_validate(), 0)
 
     def test_validate_catches_bad_total(self):
         p = self.data / "institutional" / "2330.csv"
         p.write_text(p.read_text().replace("3801919", "1"))
-        self.assertEqual(validate.main([str(self.data)]), 1)
+        self.assertEqual(self.run_validate(), 1)
 
     def test_reader_and_adjusted_close(self):
         reader.check_version(self.data)
