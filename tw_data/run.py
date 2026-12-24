@@ -1,7 +1,7 @@
 """抓台股資料存成 CSV。
 
 用法（在 repo 根目錄）：
-    python -m tw_data.run daily                    # 每天收盤後：日成交、三大法人、月營收、除權息、分割
+    python -m tw_data.run daily                    # 每天收盤後：日成交、三大法人、融資融券、月營收、除權息、分割
     python -m tw_data.run backfill --since 2015-01-01   # 一次回補歷史（FinMind 為主、證交所補）
 
 證交所是主要來源，FinMind 是備用。同一天兩邊都有時留證交所的（見 schema.SOURCE_PRIORITY）。
@@ -102,6 +102,37 @@ class Runner:
             w.writerows({k: r.get(k, "") for k in LOG_FIELDS} for r in rows)
 
 
+def market_daily(r: Runner, codes, today, days, fm_start, dataset, twse_fetch, fm_dataset, fm_parse, zero_row):
+    """證交所一天一張全市場表的資料。zero_row 不是 None 時，代號不在表上記成 0（例如沒有法人交易）。"""
+    per_code: dict[str, list[dict]] = {c: [] for c in codes}
+    failed_days = []
+    if r.use_twse:
+        for day in weekdays_back(today, days):
+            try:
+                table = twse_fetch(day)
+            except S.FetchError as e:
+                failed_days.append(f"{day} {e}")
+                continue
+            if table is None:  # 休市或還沒公布
+                continue
+            for c in codes:
+                if c in table:
+                    per_code[c].append(table[c])
+                elif zero_row is not None:
+                    per_code[c].append(dict(zero_row, date=day.isoformat(), source="twse"))
+    for code in codes:
+        if per_code[code]:
+            note = "部分日期失敗：" + "; ".join(failed_days) if failed_days else ""
+            r.save(dataset, code, "twse", per_code[code], note)
+        if r.use_fm and (failed_days or not r.use_twse or not per_code[code]):
+            r.try_sources(dataset, code, [
+                ("finmind", lambda c=code: fm_parse(S.fetch_finmind(fm_dataset, c, fm_start)))],
+                allow_empty=bool(per_code[code]))
+        elif not per_code[code] and not r.use_fm:
+            r.failures += 1
+            r.record(dataset, code, "none", 0, "; ".join(failed_days) or "證交所這段期間沒有資料")
+
+
 def daily(r: Runner, codes: list[str], today: dt.date, days: int):
     fm_start = today - dt.timedelta(days=max(days * 2, 45))
 
@@ -113,37 +144,12 @@ def daily(r: Runner, codes: list[str], today: dt.date, days: int):
             ("finmind", lambda c=code: S.parse_finmind_price(S.fetch_finmind("TaiwanStockPrice", c, fm_start))),
         ])
 
-    # 2. 三大法人：證交所每天一次請求涵蓋全市場；某天失敗就讓 FinMind 補那段
-    per_code: dict[str, list[dict]] = {c: [] for c in codes}
-    twse_failed_days, twse_ok_days = [], 0
-    if r.use_twse:
-        for day in weekdays_back(today, days):
-            try:
-                table = S.fetch_twse_t86(day)
-            except S.FetchError as e:
-                twse_failed_days.append(f"{day} {e}")
-                continue
-            if table is None:  # 休市或還沒公布
-                continue
-            twse_ok_days += 1
-            for c in codes:
-                # 當天沒有法人交易的代號不會出現在表裡，記成 0
-                per_code[c].append(table.get(c) or {"date": day.isoformat(), "foreign_net": 0, "trust_net": 0,
-                                                     "dealer_net": 0, "total_net": 0, "source": "twse"})
-    for code in codes:
-        if per_code[code]:
-            note = ("; ".join(twse_failed_days) and "部分日期失敗：" + "; ".join(twse_failed_days))
-            r.save("institutional", code, "twse", per_code[code], note)
-        need_fm = r.use_fm and (twse_failed_days or not r.use_twse or not per_code[code])
-        if need_fm:
-            ok = r.try_sources("institutional", code, [
-                ("finmind", lambda c=code: S.parse_finmind_institutional(
-                    S.fetch_finmind("TaiwanStockInstitutionalInvestorsBuySell", c, fm_start)))],
-                allow_empty=bool(per_code[code]))
-            if not ok and not per_code[code]:
-                pass  # try_sources 已記為失敗
-        elif not per_code[code] and r.use_twse and twse_ok_days == 0 and not twse_failed_days:
-            r.record("institutional", code, "twse", 0, "這段期間都休市或還沒公布")
+    # 2. 三大法人、融資融券：證交所每天一次請求涵蓋全市場；某天失敗就讓 FinMind 補那段
+    market_daily(r, codes, today, days, fm_start, "institutional", S.fetch_twse_t86,
+                 "TaiwanStockInstitutionalInvestorsBuySell", S.parse_finmind_institutional,
+                 {"foreign_net": 0, "trust_net": 0, "dealer_net": 0, "total_net": 0})
+    market_daily(r, codes, today, days, fm_start, "margin", S.fetch_twse_mi_margn,
+                 "TaiwanStockMarginPurchaseShortSale", S.parse_finmind_margin, None)
 
     # 3. 月營收（ETF 沒有營收）
     rev_codes = [c for c in codes if not is_etf(c)]
@@ -203,6 +209,10 @@ def backfill(r: Runner, codes: list[str], since: dt.date, today: dt.date, datase
             r.try_sources("institutional", code, [
                 ("finmind", lambda c=code: S.parse_finmind_institutional(
                     S.fetch_finmind("TaiwanStockInstitutionalInvestorsBuySell", c, since, today)))])
+        if "margin" in datasets:
+            r.try_sources("margin", code, [
+                ("finmind", lambda c=code: S.parse_finmind_margin(
+                    S.fetch_finmind("TaiwanStockMarginPurchaseShortSale", c, since, today)))])
         if "revenue" in datasets and not is_etf(code):
             r.try_sources("revenue", code, [
                 ("finmind", lambda c=code: S.parse_finmind_revenue(
@@ -230,7 +240,7 @@ def main(argv=None) -> int:
     p.add_argument("--days", type=int, default=int(os.environ.get("TW_DAYS") or 5),
                    help="daily：三大法人往回抓幾個平日")
     p.add_argument("--since", default=os.environ.get("TW_SINCE") or "2015-01-01", help="backfill：從哪天開始")
-    p.add_argument("--datasets", default=os.environ.get("TW_DATASETS") or "prices,institutional,revenue,dividends,splits",
+    p.add_argument("--datasets", default=os.environ.get("TW_DATASETS") or "prices,institutional,margin,revenue,dividends,splits",
                    help="backfill：要回補哪些資料")
     p.add_argument("--source", choices=["auto", "twse", "finmind"], default=os.environ.get("TW_SOURCE") or "auto")
     p.add_argument("--data-dir", default=str(ROOT / "data"))

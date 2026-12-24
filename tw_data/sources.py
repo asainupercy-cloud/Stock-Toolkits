@@ -121,6 +121,40 @@ def fetch_twse_t86(day: dt.date):
         {"date": day.strftime("%Y%m%d"), "selectType": "ALLBUT0999", "response": "json"}), day)
 
 
+# ---------------- 證交所：融資融券 ----------------
+
+def parse_twse_mi_margn(data: dict, day: dt.date) -> dict[str, dict] | None:
+    """回傳 {代號: 一列}，單位是張；當天休市或還沒公布回傳 None。"""
+    if data.get("stat") != "OK":
+        if "沒有符合條件" in str(data.get("stat")):
+            return None
+        raise FetchError(f"證交所回應：{data.get('stat')}")
+    table = next((t for t in data.get("tables", []) if "融資融券彙總" in str(t.get("title"))), None)
+    if table is None:
+        return None
+    f = table["fields"]
+    # 欄位名稱重複（融資、融券都有「買進」「賣出」），用位置取，並先確認位置沒變
+    expected = ["代號", "名稱", "買進", "賣出", "現金償還", "前日餘額", "今日餘額", "次一營業日限額",
+                "買進", "賣出", "現券償還", "前日餘額", "今日餘額", "次一營業日限額", "資券互抵"]
+    if f[:len(expected)] != expected:
+        raise FetchError(f"融資融券欄位變了：{f}")
+    out = {}
+    for r in table.get("data", []):
+        out[str(r[0]).strip()] = {
+            "date": day.isoformat(),
+            "margin_buy": r[2], "margin_sell": r[3], "margin_cash_repay": r[4], "margin_balance": r[6],
+            "short_cover": r[8], "short_sell": r[9], "short_stock_repay": r[10], "short_balance": r[12],
+            "offset": r[14], "source": "twse",
+        }
+    return out
+
+
+def fetch_twse_mi_margn(day: dt.date):
+    return parse_twse_mi_margn(_twse_get(
+        "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN",
+        {"date": day.strftime("%Y%m%d"), "selectType": "ALL", "response": "json"}), day)
+
+
 # ---------------- 證交所：月營收（只有最新一個月） ----------------
 
 def parse_twse_revenue(data: list) -> dict[str, dict]:
@@ -215,6 +249,16 @@ def parse_finmind_institutional(rows: list[dict]) -> list[dict]:
         "date": day, "foreign_net": v["foreign"], "trust_net": v["trust"], "dealer_net": v["dealer"],
         "total_net": v["foreign"] + v["trust"] + v["dealer"], "source": "finmind",
     } for day, v in sorted(by_day.items())]
+
+
+def parse_finmind_margin(rows: list[dict]) -> list[dict]:
+    return [{
+        "date": r["date"], "margin_buy": r["MarginPurchaseBuy"], "margin_sell": r["MarginPurchaseSell"],
+        "margin_cash_repay": r["MarginPurchaseCashRepayment"], "margin_balance": r["MarginPurchaseTodayBalance"],
+        "short_sell": r["ShortSaleSell"], "short_cover": r["ShortSaleBuy"],
+        "short_stock_repay": r["ShortSaleCashRepayment"], "short_balance": r["ShortSaleTodayBalance"],
+        "offset": r["OffsetLoanAndShort"], "source": "finmind",
+    } for r in rows]
 
 
 def parse_finmind_revenue(rows: list[dict]) -> list[dict]:

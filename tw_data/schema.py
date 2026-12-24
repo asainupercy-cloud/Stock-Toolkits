@@ -13,6 +13,8 @@ DATASETS = {
     "revenue": ("month", ["month", "revenue_k", "revenue_last_year_k", "yoy_pct", "mom_pct", "source"]),
     "dividends": ("ex_date", ["ex_date", "cash_dividend_per_share", "type", "rights_and_dividend",
                               "before_close", "reference_price", "source"]),
+    "margin": ("date", ["date", "margin_buy", "margin_sell", "margin_cash_repay", "margin_balance",
+                        "short_sell", "short_cover", "short_stock_repay", "short_balance", "offset", "source"]),
     "splits": ("date", ["date", "type", "before_price", "after_price", "ratio", "source"]),
 }
 
@@ -26,5 +28,7 @@ NUMERIC = {
     "revenue_k", "revenue_last_year_k", "yoy_pct", "mom_pct",
     "cash_dividend_per_share", "rights_and_dividend", "before_close", "reference_price",
     "before_price", "after_price", "ratio",
+    "margin_buy", "margin_sell", "margin_cash_repay", "margin_balance",
+    "short_sell", "short_cover", "short_stock_repay", "short_balance", "offset",
 }
 PCT_FIELDS = {"yoy_pct", "mom_pct"}

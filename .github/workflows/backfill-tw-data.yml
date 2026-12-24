@@ -11,7 +11,7 @@ on:
         default: "2015-01-01"
       datasets:
         description: "要回補的資料，用逗號分隔"
-        default: "prices,institutional,revenue,dividends,splits"
+        default: "prices,institutional,margin,revenue,dividends,splits"
 
 permissions:
   contents: write

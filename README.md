@@ -6,7 +6,7 @@
 
 ## 台股資料（tw_data/）
 
-GitHub Actions 每個平日台北時間 17:30、20:30 自動抓日成交、三大法人買賣超、月營收、除權息和分割，存成 `data/` 底下的 CSV。
+GitHub Actions 每個平日台北時間 17:30、20:30 自動抓日成交、三大法人買賣超、融資融券、月營收、除權息和分割，存成 `data/` 底下的 CSV。
 證交所為主、FinMind 備用，只用 Python 標準函式庫，不需要安裝套件。
 
 - **格式說明：** [data/README.md](data/README.md)

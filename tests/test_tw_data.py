@@ -66,6 +66,20 @@ class ParseTest(unittest.TestCase):
         for f in ("revenue_k", "revenue_last_year_k", "yoy_pct", "mom_pct"):
             self.assertEqual(canon(twse[f], f), canon(fm[f], f), f)
 
+    def test_margin_sources_agree(self):
+        twse = S.parse_twse_mi_margn(fx("twse_mi_margn.json"), dt.date(2026, 12, 24))["2330"]
+        fm = S.parse_finmind_margin(fx("finmind_margin.json"))[0]
+        for f in ("margin_buy", "margin_sell", "margin_cash_repay", "margin_balance", "short_sell",
+                  "short_cover", "short_stock_repay", "short_balance", "offset"):
+            self.assertEqual(canon(twse[f]), canon(fm[f]), f)
+        self.assertEqual(canon(twse["margin_balance"]), "27570")
+
+    def test_margin_field_change_detected(self):
+        data = fx("twse_mi_margn.json")
+        data["tables"][1]["fields"][8] = "別的"
+        with self.assertRaises(S.FetchError):
+            S.parse_twse_mi_margn(data, dt.date(2026, 12, 24))
+
     def test_dividends(self):
         twse = S.parse_twse_twt49u(fx("twse_twt49u.json"), {"0050", "2330"})
         self.assertNotIn("9999", twse)
