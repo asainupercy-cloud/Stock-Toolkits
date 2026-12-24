@@ -2,13 +2,8 @@
 import json, sys, urllib.parse, urllib.request
 UA = "Mozilla/5.0 (Stock-Toolkits probe)"
 URLS = [
-    ("finmind dividend result 2330", "https://api.finmindtrade.com/api/v4/data", {"dataset": "TaiwanStockDividendResult", "data_id": "2330", "start_date": "2024-01-01"}),
-    ("finmind dividend result 0050", "https://api.finmindtrade.com/api/v4/data", {"dataset": "TaiwanStockDividendResult", "data_id": "0050", "start_date": "2024-01-01"}),
-    ("finmind split 0050", "https://api.finmindtrade.com/api/v4/data", {"dataset": "TaiwanStockSplitPrice", "data_id": "0050", "start_date": "2024-01-01"}),
-    ("finmind price 0050 2015", "https://api.finmindtrade.com/api/v4/data", {"dataset": "TaiwanStockPrice", "data_id": "0050", "start_date": "2015-01-01", "end_date": "2015-01-10"}),
-    ("finmind price 0050 2025-06", "https://api.finmindtrade.com/api/v4/data", {"dataset": "TaiwanStockPrice", "data_id": "0050", "start_date": "2025-06-10", "end_date": "2025-06-25"}),
-    ("twse TWT49U", "https://www.twse.com.tw/rwd/zh/exRight/TWT49U", {"startDate": "20250601", "endDate": "20250731", "response": "json"}),
-    ("twse STOCK_DAY 2015-01", "https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY", {"date": "20150101", "stockNo": "0050", "response": "json"}),
+    ("finmind margin 2330", "https://api.finmindtrade.com/api/v4/data", {"dataset": "TaiwanStockMarginPurchaseShortSale", "data_id": "2330", "start_date": "2026-12-22"}),
+    ("twse MI_MARGN", "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN", {"date": "20261224", "selectType": "ALL", "response": "json"}),
 ]
 for name, url, params in URLS:
     full = url + "?" + urllib.parse.urlencode(params)
@@ -18,6 +13,14 @@ for name, url, params in URLS:
             d = json.loads(r.read().decode("utf-8"))
     except Exception as e:
         print("ERROR", e); continue
+    if isinstance(d, dict) and "tables" in d:
+        print("keys:", list(d))
+        for t in d["tables"]:
+            print("-- table", t.get("title"), "fields:", t.get("fields"), "groups:", t.get("groups"), "count:", len(t.get("data", [])))
+            rows = [r for r in t.get("data", []) if r and str(r[0]).strip() in ("0050", "2330")] or t.get("data", [])[:2]
+            for r in rows[:3]:
+                print(json.dumps(r, ensure_ascii=False))
+        continue
     if isinstance(d, dict) and "data" in d:
         rows = d["data"]
         print("keys:", [k for k in d if k != "data"], "fields:", d.get("fields"))
