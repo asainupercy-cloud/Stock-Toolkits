@@ -43,3 +43,7 @@ run_at,mode,dataset,code,source,rows_changed,note
 2026-12-24T21:45:25+08:00,daily,splits,006208,finmind,0,
 2026-12-24T21:45:25+08:00,daily,splits,00878,finmind,0,
 2026-12-24T21:45:25+08:00,daily,splits,2330,finmind,0,
+2026-12-24T21:49:01+08:00,backfill,margin,0050,finmind,2919,
+2026-12-24T21:49:01+08:00,backfill,margin,006208,finmind,2919,
+2026-12-24T21:49:01+08:00,backfill,margin,00878,finmind,1568,
+2026-12-24T21:49:01+08:00,backfill,margin,2330,finmind,2919,
