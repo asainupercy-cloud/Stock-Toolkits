@@ -56,8 +56,11 @@ def merge_rows(dataset: str, path: Path, rows: list[dict]) -> int:
         if not r[key]:
             continue
         old = existing.get(r[key])
-        if old is not None and SOURCE_PRIORITY.get(r["source"], 0) < SOURCE_PRIORITY.get(old["source"], 0):
-            continue
+        if old is not None:
+            if SOURCE_PRIORITY.get(r["source"], 0) < SOURCE_PRIORITY.get(old["source"], 0):
+                continue
+            # 新資料某欄空白（例如 FinMind 抓的區間不夠長，算不出年增率）時保留舊值
+            r = {f: (old[f] if r[f] == "" and f != "source" else r[f]) for f in fields}
         existing[r[key]] = r
     changed = sum(1 for k, v in existing.items() if before.get(k) != v)
     path.parent.mkdir(parents=True, exist_ok=True)

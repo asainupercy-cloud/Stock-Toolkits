@@ -113,3 +113,5 @@ adj = reader.adjusted_close(prices, reader.load("dividends", "2330"), reader.loa
 ## 變更紀錄
 
 - 版本 1（2026-12-24）：第一版。
+- 2026-12-24：加入 margin（融資融券）。新抓的資料某欄空白時保留舊值；分割比例接近簡單分數時取分數（0050 是 4）。
+  停牌日不再補 0 的三大法人列。

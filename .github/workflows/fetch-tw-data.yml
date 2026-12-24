@@ -48,10 +48,21 @@ jobs:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
         run: python -m tw_data.run daily
 
-      - name: 檢查資料格式
-        run: python -m tw_data.validate
+      - name: 檢查資料格式（壞掉的檔退回原樣，其餘照存）
+        id: validate
+        continue-on-error: true
+        run: |
+          if ! python -m tw_data.validate --bad-list "$RUNNER_TEMP/bad.txt"; then
+            echo "::warning::這些檔案沒通過檢查，這次不存：$(tr '\n' ' ' < "$RUNNER_TEMP/bad.txt")"
+            while read -r f; do
+              git checkout -- "$f" 2>/dev/null || rm -f "$f"
+            done < "$RUNNER_TEMP/bad.txt"
+            python -m tw_data.validate || echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
 
       - name: 存進 repo
+        if: steps.validate.outputs.ok != 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
@@ -68,7 +79,7 @@ jobs:
           exit 1
 
       - name: 有項目抓不到就標成失敗
-        if: steps.fetch.outcome == 'failure'
+        if: steps.fetch.outcome == 'failure' || steps.validate.outcome == 'failure'
         run: |
           echo "::warning::有資料兩個來源都抓不到，詳見 data/fetch_log.csv"
           exit 1

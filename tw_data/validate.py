@@ -56,17 +56,26 @@ def check_file(dataset: str, path: Path) -> list[str]:
 
 
 def main(argv=None) -> int:
-    argv = argv if argv is not None else sys.argv[1:]
-    data = Path(argv[0]) if argv else Path(__file__).resolve().parent.parent / "data"
-    errs = []
+    import argparse
+    p = argparse.ArgumentParser(description="檢查 data/ 底下的 CSV")
+    p.add_argument("data", nargs="?", default=str(Path(__file__).resolve().parent.parent / "data"))
+    p.add_argument("--bad-list", help="把有錯的檔案路徑寫進這個檔，一行一個（workflow 用來只退回壞掉的檔）")
+    args = p.parse_args(argv if argv is not None else sys.argv[1:])
+    data = Path(args.data)
+    errs, bad = [], []
     ver = data / "SCHEMA_VERSION"
     if not ver.exists() or ver.read_text().strip() != str(SCHEMA_VERSION):
         errs.append(f"{ver}: 應為 {SCHEMA_VERSION}")
     count = 0
     for dataset in DATASETS:
         for path in sorted((data / dataset).glob("*.csv")):
-            errs += check_file(dataset, path)
+            file_errs = check_file(dataset, path)
+            if file_errs:
+                bad.append(str(path))
+            errs += file_errs
             count += 1
+    if args.bad_list:
+        Path(args.bad_list).write_text("".join(b + "\n" for b in bad), encoding="utf-8")
     for e in errs[:50]:
         print("錯誤：" + e)
     print(f"檢查了 {count} 個檔案，{len(errs)} 個錯誤")

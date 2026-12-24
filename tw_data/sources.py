@@ -297,13 +297,24 @@ def parse_finmind_dividends(rows: list[dict]) -> list[dict]:
     return out
 
 
+def split_ratio(before: float, after: float) -> float | str:
+    """分割比例。參考價有四捨五入，188.65/47.16 = 4.0002，所以接近簡單分數（分母 10 以內、差 0.1% 內）就取分數。"""
+    from fractions import Fraction
+    if not after:
+        return ""
+    raw = before / after
+    simple = Fraction(raw).limit_denominator(10)
+    if abs(float(simple) - raw) / raw < 0.001:
+        return round(float(simple), 6)
+    return round(raw, 6)
+
+
 def parse_finmind_splits(rows: list[dict]) -> list[dict]:
     out = []
     for r in rows:
-        before, after = float(r["before_price"]), float(r["after_price"])
         out.append({
             "date": r["date"], "type": r.get("type", ""), "before_price": r["before_price"],
-            "after_price": r["after_price"], "ratio": round(before / after, 2) if after else "",
+            "after_price": r["after_price"], "ratio": split_ratio(float(r["before_price"]), float(r["after_price"])),
             "source": "finmind",
         })
     return out

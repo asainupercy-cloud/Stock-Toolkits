@@ -93,6 +93,8 @@ class ParseTest(unittest.TestCase):
     def test_splits(self):
         s = S.parse_finmind_splits(fx("finmind_splits.json"))[0]
         self.assertEqual(canon(s["ratio"]), "4")
+        self.assertEqual(S.split_ratio(100, 40), 2.5)
+        self.assertEqual(S.split_ratio(100, 37.37), 2.675943)
 
 
 class MergeTest(unittest.TestCase):
@@ -117,6 +119,18 @@ class MergeTest(unittest.TestCase):
         self.assertTrue(all(r["source"] == "twse" for r in rows))
 
 
+class MergeBlankTest(unittest.TestCase):
+    def test_blank_keeps_old_value(self):
+        path = Path(tempfile.mkdtemp()) / "revenue" / "2330.csv"
+        full = {"month": "2025-10", "revenue_k": 1, "revenue_last_year_k": 2, "yoy_pct": 3, "mom_pct": 4, "source": "finmind"}
+        merge_rows("revenue", path, [full])
+        self.assertEqual(merge_rows("revenue", path, [dict(full, yoy_pct="", revenue_last_year_k="")]), 0)
+        self.assertEqual(merge_rows("revenue", path, [dict(full, revenue_k=9)]), 1)
+        with path.open(encoding="utf-8") as fh:
+            row = next(csv.DictReader(fh))
+        self.assertEqual((row["revenue_k"], row["yoy_pct"]), ("9", "3"))
+
+
 class ValidateAndReaderTest(unittest.TestCase):
     def setUp(self):
         self.data = Path(tempfile.mkdtemp())
@@ -138,6 +152,10 @@ class ValidateAndReaderTest(unittest.TestCase):
         p = self.data / "institutional" / "2330.csv"
         p.write_text(p.read_text().replace("3801919", "1"))
         self.assertEqual(self.run_validate(), 1)
+        bad = self.data / "bad.txt"
+        with contextlib.redirect_stdout(io.StringIO()):
+            validate.main([str(self.data), "--bad-list", str(bad)])
+        self.assertEqual(bad.read_text().split(), [str(p)])
 
     def test_reader_and_adjusted_close(self):
         reader.check_version(self.data)

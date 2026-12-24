@@ -70,20 +70,23 @@ class Runner:
 
     def try_sources(self, dataset, code, attempts, allow_empty=False):
         """attempts: [(來源名, 函式)]，依序試，前一個失敗才試下一個。"""
-        notes = []
+        notes, tried, errored = [], 0, 0
         for name, fn in attempts:
             if (name == "twse" and not self.use_twse) or (name == "finmind" and not self.use_fm):
                 continue
+            tried += 1
             try:
                 rows = fn()
             except S.FetchError as e:
                 notes.append(f"{name} 失敗：{e}")
+                errored += 1
                 continue
             if rows or allow_empty:
                 self.save(dataset, code, name, rows, "; ".join(notes))
                 return True
             notes.append(f"{name} 沒有資料")
-        if not allow_empty:
+        # 沒資料可以是正常的（例如最近沒除息），但每個來源都出錯就算失敗
+        if not allow_empty or (tried and errored == tried):
             self.failures += 1
         self.record(dataset, code, "none", 0, "; ".join(notes))
         return False
@@ -102,6 +105,11 @@ class Runner:
             w.writerows({k: r.get(k, "") for k in LOG_FIELDS} for r in rows)
 
 
+def traded_dates(r: Runner, code: str) -> set[str]:
+    from .store import read_csv
+    return {row["date"] for row in read_csv(r.path("prices", code))}
+
+
 def market_daily(r: Runner, codes, today, days, fm_start, dataset, twse_fetch, fm_dataset, fm_parse, zero_row):
     """證交所一天一張全市場表的資料。zero_row 不是 None 時，代號不在表上記成 0（例如沒有法人交易）。"""
     per_code: dict[str, list[dict]] = {c: [] for c in codes}
@@ -118,7 +126,8 @@ def market_daily(r: Runner, codes, today, days, fm_start, dataset, twse_fetch, f
             for c in codes:
                 if c in table:
                     per_code[c].append(table[c])
-                elif zero_row is not None:
+                elif zero_row is not None and day.isoformat() in traded_dates(r, c):
+                    # 當天有成交但不在表上，代表沒有法人交易；停牌日不補
                     per_code[c].append(dict(zero_row, date=day.isoformat(), source="twse"))
     for code in codes:
         if per_code[code]:
@@ -168,7 +177,7 @@ def daily(r: Runner, codes: list[str], today: dt.date, days: int):
             r.try_sources("revenue", code, [
                 ("twse", twse_fn),
                 ("finmind", lambda c=code: S.parse_finmind_revenue(
-                    S.fetch_finmind("TaiwanStockMonthRevenue", c, today - dt.timedelta(days=430)))),
+                    S.fetch_finmind("TaiwanStockMonthRevenue", c, today - dt.timedelta(days=800)))),
             ])
 
     # 4. 除權息：最近 60 天（沒有除權息很正常，不算失敗）
