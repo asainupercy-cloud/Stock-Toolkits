@@ -59,6 +59,14 @@ def roc_to_iso(s: str) -> str:
 
 # ---------------- 證交所：日成交 ----------------
 
+def _traded(close) -> bool:
+    """沒有成交的日子證交所寫 '--'、FinMind 寫 0，這種列不存。"""
+    try:
+        return float(str(close).replace(",", "")) > 0
+    except ValueError:
+        return False
+
+
 def parse_twse_stock_day(data: dict) -> list[dict]:
     if data.get("stat") != "OK":
         if "沒有符合條件" in str(data.get("stat")):
@@ -71,7 +79,7 @@ def parse_twse_stock_day(data: dict) -> list[dict]:
         "close": r[idx["收盤價"]], "change": r[idx["漲跌價差"]],
         "volume_shares": r[idx["成交股數"]], "turnover_ntd": r[idx["成交金額"]],
         "transactions": r[idx["成交筆數"]], "source": "twse",
-    } for r in data.get("data", [])]
+    } for r in data.get("data", []) if _traded(r[idx["收盤價"]])]
 
 
 def fetch_twse_stock_day(code: str, month: dt.date) -> list[dict]:
@@ -189,7 +197,7 @@ def parse_finmind_price(rows: list[dict]) -> list[dict]:
         "date": r["date"], "open": r["open"], "high": r["max"], "low": r["min"], "close": r["close"],
         "change": r["spread"], "volume_shares": r["Trading_Volume"], "turnover_ntd": r["Trading_money"],
         "transactions": r["Trading_turnover"], "source": "finmind",
-    } for r in rows]
+    } for r in rows if _traded(r["close"])]
 
 
 def parse_finmind_institutional(rows: list[dict]) -> list[dict]:

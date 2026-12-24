@@ -38,6 +38,14 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(canon(rows[1]["change"]), "0.1")
         self.assertEqual(canon(rows[2]["change"]), "0")
 
+    def test_no_trade_days_skipped(self):
+        day = {"stat": "OK", "fields": ["日期", "成交股數", "成交金額", "開盤價", "最高價", "最低價", "收盤價", "漲跌價差", "成交筆數"],
+               "data": [["104/01/05", "0", "0", "--", "--", "--", "--", " 0.00", "0"]]}
+        self.assertEqual(S.parse_twse_stock_day(day), [])
+        fm = [{"date": "2015-01-05", "open": 0, "max": 0, "min": 0, "close": 0, "spread": 0,
+               "Trading_Volume": 0, "Trading_money": 0, "Trading_turnover": 0}]
+        self.assertEqual(S.parse_finmind_price(fm), [])
+
     def test_twse_t86(self):
         table = S.parse_twse_t86(fx("twse_t86.json"), dt.date(2026, 12, 24))
         r = table["2330"]
