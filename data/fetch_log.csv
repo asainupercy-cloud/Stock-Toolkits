@@ -1,0 +1,6 @@
+run_at,dataset,code,source,rows_changed,note
+2026-12-24T21:35:02+08:00,prices,0050,twse,39,
+2026-12-24T21:35:02+08:00,prices,2330,twse,39,
+2026-12-24T21:35:02+08:00,institutional,0050,twse,5,
+2026-12-24T21:35:02+08:00,institutional,2330,twse,5,
+2026-12-24T21:35:02+08:00,revenue,2330,twse,1,
