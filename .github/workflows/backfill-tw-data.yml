@@ -1,0 +1,65 @@
+name: 回補台股歷史資料
+
+on:
+  workflow_dispatch:
+    inputs:
+      codes:
+        description: "股票代號，用逗號分隔（空白用預設）"
+        default: ""
+      since:
+        description: "從哪天開始（YYYY-MM-DD）"
+        default: "2015-01-01"
+      datasets:
+        description: "要回補的資料，用逗號分隔"
+        default: "prices,institutional,revenue,dividends,splits"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tw-data-writer
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 回補
+        id: fetch
+        continue-on-error: true
+        env:
+          TW_CODES: ${{ inputs.codes }}
+          TW_SINCE: ${{ inputs.since }}
+          TW_DATASETS: ${{ inputs.datasets }}
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: python -m tw_data.run backfill
+
+      - name: 檢查資料格式
+        run: python -m tw_data.validate
+
+      - name: 存進 repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "沒有新資料"
+            exit 0
+          fi
+          git commit -m "回補台股歷史資料（${{ inputs.since }} 起）"
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
+
+      - name: 有項目抓不到就標成失敗
+        if: steps.fetch.outcome == 'failure'
+        run: exit 1

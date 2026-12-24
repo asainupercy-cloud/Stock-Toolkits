@@ -4,14 +4,14 @@
 
 工具只用一般程式碼，不呼叫 AI API。
 
-## 每日台股資料（tw_data/fetch.py）
+## 台股資料（tw_data/）
 
-GitHub Actions 每個平日台北時間 17:30 自動執行 `.github/workflows/fetch-tw-data.yml`，抓完把 CSV 存進 `data/`：
+GitHub Actions 每個平日台北時間 17:30、20:30 自動抓日成交、三大法人買賣超、月營收、除權息和分割，存成 `data/` 底下的 CSV。
+證交所為主、FinMind 備用，只用 Python 標準函式庫，不需要安裝套件。
 
-- `data/prices/<代號>.csv`：日成交資訊（開高低收、成交股數、成交金額）
-- `data/institutional/<代號>.csv`：三大法人買賣超股數（外資、投信、自營商、合計）
-- `data/revenue/<代號>.csv`：月營收（千元），ETF 沒有營收會跳過
-- `data/fetch_log.csv`：每次執行用了哪個來源、改了幾列、失敗原因
-
-來源以證交所為主，抓不到時改用 FinMind。預設代號是 0050、2330；在 Actions 頁面按 Run workflow 可以改代號和天數。
-只用 Python 標準函式庫，不需要安裝套件。
+- **格式說明：** [data/README.md](data/README.md)
+- **讀取：** `tw_data/reader.py`，`reader.load("prices", "2330")`、`reader.adjusted_close(...)`
+- **手動執行：** Actions 頁面的「每日抓台股資料」（可改代號）和「回補台股歷史資料」（可改起始日）
+- **本機執行：** `python -m tw_data.run daily`、`python -m tw_data.run backfill --since 2015-01-01`
+- **測試：** `python -m unittest discover -s tests -t .`（不連網）
+- **除錯：** Actions 的「除錯：查看資料來源格式」會印出各來源的原始欄位
